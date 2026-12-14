@@ -4,7 +4,8 @@ vim.pack.add { 'https://github.com/mfussenegger/nvim-lint' }
 
 local lint = require 'lint'
 lint.linters_by_ft = {
-  markdown = { 'markdownlint' }, -- Make sure to install `markdownlint` via mason / npm
+  -- markdown = { 'markdownlint' },
+  -- cpp = { 'cpplint' },
 }
 
 -- To allow other plugins to add linters to require('lint').linters_by_ft,
@@ -39,15 +40,18 @@ lint.linters_by_ft = {
 -- lint.linters_by_ft['terraform'] = nil
 -- lint.linters_by_ft['text'] = nil
 
--- Create autocommand which carries out the actual linting
--- on the specified events.
+-- Lint on the given events; toggle per buffer with <leader>tl.
 local lint_augroup = vim.api.nvim_create_augroup('lint', { clear = true })
-vim.api.nvim_create_autocmd({ 'BufEnter', 'BufWritePost', 'InsertLeave' }, {
+vim.api.nvim_create_autocmd({ 'TextChanged', 'TextChangedI', 'BufEnter', 'BufWritePost', 'InsertLeave' }, {
   group = lint_augroup,
   callback = function()
-    -- Only run the linter in buffers that you can modify in order to
-    -- avoid superfluous noise, notably within the handy LSP pop-ups that
-    -- describe the hovered symbol using Markdown.
-    if vim.bo.modifiable then lint.try_lint() end
+    local enabled = vim.b.lint_enabled == nil and true or vim.b.lint_enabled
+    if vim.bo.modifiable and enabled then lint.try_lint() end
   end,
 })
+
+vim.keymap.set('n', '<leader>tl', function()
+  vim.b.lint_enabled = not (vim.b.lint_enabled == nil and true or vim.b.lint_enabled)
+  if not vim.b.lint_enabled then vim.diagnostic.reset(nil, 0) end
+  print('Linting ' .. (vim.b.lint_enabled and 'enabled' or 'disabled'))
+end, { desc = '[T]oggle [L]int for the current buffer' })
