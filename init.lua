@@ -14,7 +14,7 @@ vim.g.mapleader = ' '
 vim.g.maplocalleader = ' '
 
 -- Set true if you have a Nerd Font installed and selected in your terminal.
-vim.g.have_nerd_font = false
+vim.g.have_nerd_font = true
 
 -- [[ Options ]] — see `:help option-list`
 vim.o.number = true
@@ -160,6 +160,7 @@ require('lazy').setup({
       spec = {
         { '<leader>s', group = '[S]earch' },
         { '<leader>t', group = '[T]oggle' },
+        { '<leader>a', group = '[A]gents', mode = { 'n', 'v' } },
         { '<leader>h', group = 'Git [H]unk', mode = { 'n', 'v' } },
       },
     },
@@ -413,54 +414,75 @@ require('lazy').setup({
     },
   },
 
-  -- Autocompletion.
   {
-    'saghen/blink.cmp',
-    event = 'VimEnter',
-    version = '1.*',
+    "saghen/blink.cmp",
+    event = "VimEnter",
+    version = "1.*",
     dependencies = {
       {
-        'L3MON4D3/LuaSnip',
-        version = '2.*',
-        build = (function()
-          if vim.fn.has 'win32' == 1 or vim.fn.executable 'make' == 0 then
-            return
-          end
-          return 'make install_jsregexp'
-        end)(),
+        "L3MON4D3/LuaSnip",
+        version = "2.*",
         opts = {},
-        -- dependencies = {
-        --   { 'rafamadriz/friendly-snippets', config = function()
-        --     require('luasnip.loaders.from_vscode').lazy_load()
-        --   end },
-        -- },
       },
-      'folke/lazydev.nvim',
-    },
-    --- @module 'blink.cmp'
-    --- @type blink.cmp.Config
-    opts = {
-      -- <c-y> accept, <c-space> menu/docs, <c-n>/<c-p> or <up>/<down> select,
-      -- <c-e> hide, <c-k> signature. See `:h blink-cmp-config-keymap`.
-      keymap = {
-        preset = 'default',
-        ['<Tab>'] = { 'snippet_forward', 'fallback' },
-        ['<S-Tab>'] = { 'snippet_backward', 'fallback' },
-      },
-      appearance = {
-        nerd_font_variant = 'mono',
-      },
-      completion = {
-        documentation = { auto_show = false, auto_show_delay_ms = 500 },
-      },
-      sources = {
-        default = { 'lsp', 'path', 'snippets', 'lazydev' },
-        providers = {
-          lazydev = { module = 'lazydev.integrations.blink', score_offset = 100 },
+      "folke/lazydev.nvim",
+
+      {
+        "zbirenbaum/copilot.lua",
+        cmd = "Copilot",
+        event = "InsertEnter",
+        opts = {
+          suggestion = { enabled = false },
+          panel = { enabled = false },
         },
       },
-      snippets = { preset = 'luasnip' },
-      fuzzy = { implementation = 'lua' },
+      "giuxtaposition/blink-cmp-copilot",
+    },
+
+    opts = {
+      keymap = {
+        preset = "default",
+        ["<Tab>"] = { "snippet_forward", "fallback" },
+        ["<S-Tab>"] = { "snippet_backward", "fallback" },
+
+        ["<A-y>"] = {
+          function()
+            require("blink.cmp").show({
+              providers = { "copilot" },
+            })
+          end,
+        },
+      },
+
+      appearance = {
+        nerd_font_variant = "mono",
+      },
+
+      completion = {
+        documentation = {
+          auto_show = false,
+          auto_show_delay_ms = 500,
+        },
+      },
+
+      sources = {
+        -- Copilot is intentionally absent here.
+        default = { "lsp", "path", "snippets", "lazydev" },
+
+        providers = {
+          lazydev = {
+            module = "lazydev.integrations.blink",
+            score_offset = 100,
+          },
+          copilot = {
+            name = "Copilot",
+            module = "blink-cmp-copilot",
+            score_offset = 100,
+          },
+        },
+      },
+
+      snippets = { preset = "luasnip" },
+      fuzzy = { implementation = "lua" },
       signature = { enabled = true },
     },
   },
@@ -502,17 +524,33 @@ require('lazy').setup({
   -- Treesitter: highlighting, indentation, navigation.
   {
     'nvim-treesitter/nvim-treesitter',
+    branch = 'main',
+    lazy = false,
     build = ':TSUpdate',
-    main = 'nvim-treesitter.configs',
-    opts = {
-      ensure_installed = { 'bash', 'c', 'diff', 'html', 'lua', 'luadoc', 'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc' },
-      auto_install = true,
-      highlight = {
-        enable = true,
-        additional_vim_regex_highlighting = { 'ruby' },
-      },
-      indent = { enable = true, disable = { 'ruby' } },
-    },
+    config = function()
+      local treesitter = require('nvim-treesitter')
+      local languages = {
+        'bash', 'c', 'diff', 'html', 'lua', 'luadoc',
+        'markdown', 'markdown_inline', 'query', 'vim', 'vimdoc',
+      }
+  
+      treesitter.setup({
+        install_dir = vim.fn.stdpath('data') .. '/site',
+      })
+  
+      treesitter.install(languages)
+  
+      vim.api.nvim_create_autocmd('FileType', {
+        pattern = languages,
+        callback = function()
+          vim.treesitter.start()
+  
+          if vim.bo.filetype ~= 'ruby' then
+            vim.bo.indentexpr = "v:lua.require'nvim-treesitter'.indentexpr()"
+          end
+        end,
+      })
+    end,
   },
 
   -- Kickstart extras (files live in lua/kickstart/plugins/).
